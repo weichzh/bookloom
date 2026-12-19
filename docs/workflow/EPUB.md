@@ -99,9 +99,9 @@ EPUB 3 Navigation Document 是唯一当前导航事实源：
 
 ### 来源页导航
 
-新 PDF 阅读版在 manifest 显式启用来源页导航，逐页声明已经核定的位置；旧书未声明时保持原行为。共享归一化在删除 source-page 前派生空的 pagebreak Span、唯一 page-list 和 OPF 分页来源元数据，不插入分页或可见页码。page-list 是原版页定位，不是第二份章节目录。
+新 PDF 阅读版在 manifest 显式启用来源页导航，逐页声明已经核定的位置；旧书未声明时保持原行为。共享归一化在删除 source-page 前派生空的 pagebreak Span、唯一隐藏的 page-list（`hidden="hidden"`）和 OPF 分页来源元数据，不插入分页或可见页码。page-list 是供阅读器侧栏／页码面板使用的原版页定位，不铺入正文翻页流，也不是第二份章节目录。
 
-- 印刷页码取 page-map；没有印刷页码时明确显示“PDF N”，不冒充纸书页码。
+- 印刷页码取 page-map；`page-list` 仅收录原书有印刷页码的页（`printed`），不混入 `PDF N`。无印刷页码的页仍保留正文空 Span（`data-page`、`data-page-label-kind="physical"`、`title="PDF N"`）供内部溯源核查，不冒充纸书页码。
 - 普通精确 marker 可以原位转换。迁移时保留原稳定 ID，精确移除旧空 marker 并接回其尾文本；跨 XHTML 的既有本地链接随已核定迁移重定位，fragment 身份和编码不变。代码 lead 上的来源集合不能直接作为页界，须在 sidecar 指定实际代码块、原行号和完整行字面量；同一程序不拆块，字符、空白和缩进不变。
 - 纳入页必须全部且只声明一次；缺页、虚假页、原行不符或位置漂移均阻断。整页图表为保连续段落后置时，以 before-target、after_page 和理由显式绑定真实 Figure／Table；page-list 保原页序，DOM 只允许声明派生的转置，其他页不放宽顺序。锚必须为同 XHTML 中更后且未转置的纳入页，重复目标、额外逆序及错相邻目标均拒绝。数据字段见 CONTRACTS。
 - OPF 的 dc:source 绑定来源身份，source-of 的 pagination refinement 标明分页来源。

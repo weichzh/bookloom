@@ -105,8 +105,29 @@ class PageNavigationTests(unittest.TestCase):
         points = [node for root in docs.values() for node in root.iter() if node.get(pages.EPUB_TYPE) == "pagebreak"]
         self.assertEqual([node.get("title") for node in points], ["PDF 1", "vii", "8"])
         self.assertEqual(points[0].get("aria-label"), "PDF 第 1 页")
+        self.assertEqual(points[0].get("data-page-label-kind"), "physical")
         self.assertEqual(points[1].get("aria-label"), "原书第 vii 页")
         self.assertTrue(all(node.get("class") == "pagebreak" for node in points))
+        page_list = next(
+            node for node in docs[result.nav_member].iter()
+            if node.get(pages.EPUB_TYPE) == "page-list"
+        )
+        self.assertEqual(page_list.get("hidden"), "hidden")
+        self.assertEqual(
+            ["".join(anchor.itertext()) for anchor in page_list.iter(f"{{{pages.XHTML}}}a")],
+            ["vii", "8"],
+        )
+        listing = page_list.find(f"{{{pages.XHTML}}}ol")
+        assert listing is not None
+        item = ET.Element(f"{{{pages.XHTML}}}li")
+        ET.SubElement(item, f"{{{pages.XHTML}}}a", {"href": "text/one.xhtml#source-page-1"}).text = "PDF 1"
+        listing.insert(0, item)
+        with self.assertRaises(pages.PageNavigationError):
+            pages.validate_page_navigation(docs, payloads, settings)
+        with self.assertRaises(pages.PageNavigationError):
+            pages.validate_page_navigation(docs, payloads)
+        listing.remove(item)
+        self.assertEqual(pages.validate_page_navigation(docs, payloads, settings), result)
         self.assertNotIn("break-before", "".join(ET.tostring(root).decode() for root in docs.values()))
 
     def test_code_line_insertion_preserves_nested_highlighting_tabs_blank_lines(self) -> None:

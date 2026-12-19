@@ -515,12 +515,32 @@ def _write_page_list(
     config: PageNavigationConfig, opf_member: str, package: ET.Element,
     nav_member: str, entries: list[tuple[str, str, str]],
 ) -> None:
+    """在导航文档中写入隐藏的 EPUB3 page-list 与 OPF 分页来源元数据。
+
+    参数：
+        documents: 已解析的包内 XHTML 文档映射。
+        payloads: 包内原始字节映射（原地更新 OPF）。
+        config: 当前作品的页码导航配置。
+        opf_member: OPF 文件路径。
+        package: 已解析的 OPF 根节点。
+        nav_member: 导航文档路径。
+        entries: 需写入 page-list 的 ``(label, member, id)`` 序列。
+    """
     nav_root = documents[nav_member]
     body = nav_root.find(f"{{{XHTML}}}body")
     if body is None:
         _fail("navigation document has no body")
     nav_label = "原书页码" if config.language.lower().startswith("zh") else "Source pages"
-    navigation = ET.SubElement(body, f"{{{XHTML}}}nav", {EPUB_TYPE: "page-list", "role": "doc-pagelist", "aria-label": nav_label})
+    navigation = ET.SubElement(
+        body,
+        f"{{{XHTML}}}nav",
+        {
+            EPUB_TYPE: "page-list",
+            "role": "doc-pagelist",
+            "aria-label": nav_label,
+            "hidden": "hidden",
+        },
+    )
     ET.SubElement(navigation, f"{{{XHTML}}}h2").text = nav_label
     listing = ET.SubElement(navigation, f"{{{XHTML}}}ol")
     for label, member, identifier in entries:
@@ -809,9 +829,16 @@ def apply_page_navigation(
     actual = [int(node.get("data-page", "0")) for member in ordered_members for node in documents[member].iter() if "pagebreak" in node.get(EPUB_TYPE, "").split()]
     if actual != expected_dom:
         _fail("verified page positions do not match the declared DOM reading order")
+    page_list_entries = [
+        (page.label, member, identifier)
+        for page, (_, member, identifier) in zip(config.pages, targets, strict=True)
+        if page.label_kind == "printed"
+    ]
+    if not page_list_entries:
+        _fail("source-pages requires at least one printed page for page-list")
     _write_page_list(
         documents, payloads, config, opf_member, package, nav_member,
-        [(page.label, member, identifier) for page, (_, member, identifier) in zip(config.pages, targets, strict=True)],
+        page_list_entries,
     )
     result = validate_page_navigation(documents, payloads, config)
     assert result is not None
@@ -879,7 +906,8 @@ def validate_page_navigation(
             if not raw.isdigit():
                 _fail("pagebreak lost physical source page identity")
             targets.append((int(raw), member, identifier))
-        expected_links.append((member, identifier, label))
+        if native or node.get("data-page-label-kind") != "physical":
+            expected_links.append((member, identifier, label))
     ordered_points = points
     page_numbers = [number for number, _, _ in targets]
     if not native and config is not None:
@@ -889,7 +917,11 @@ def validate_page_navigation(
         by_number = {number: (member, node) for (number, _, _), (member, node) in zip(targets, points, strict=True)}
         ordered_points = [by_number[page.pdf_page] for page in config.pages]
         targets = [(page.pdf_page, member, node.get("id", "")) for page, (member, node) in zip(config.pages, ordered_points, strict=True)]
-        expected_links = [(member, node.get("id", ""), node.get("title", "")) for member, node in ordered_points]
+        expected_links = [
+            (member, node.get("id", ""), node.get("title", ""))
+            for page, (member, node) in zip(config.pages, ordered_points, strict=True)
+            if page.label_kind == "printed"
+        ]
         page_numbers = [number for number, _, _ in targets]
     elif not native and page_numbers != sorted(set(page_numbers)):
         _fail("pagebreak source pages must be strictly increasing and unique")
@@ -929,7 +961,11 @@ def validate_page_navigation(
                         or siblings[index - len(nodes):index] != [point for _, point in nodes]):
                     _fail(f"native pagebreak moved from verified before_target: {chain[0].target}")
         else:
-            if page_numbers != [page.pdf_page for page in config.pages] or [label for _, _, label in expected_links] != [page.label for page in config.pages]:
+            if (
+                page_numbers != [page.pdf_page for page in config.pages]
+                or [label for _, _, label in expected_links]
+                != [page.label for page in config.pages if page.label_kind == "printed"]
+            ):
                 _fail("pagination differs from verified retained-page declarations")
             if sources[0].text != f"{config.source_label}; {config.source_identifier}":
                 _fail("pagination metadata does not match fixed-source identity")

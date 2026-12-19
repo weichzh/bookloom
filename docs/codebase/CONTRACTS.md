@@ -104,7 +104,7 @@ PDF EPUB 可在 [epub.page_navigation] 设 mode="source-pages"、非空 source_l
 - position="code-line"：用 target 指定稳定代码容器 ID，再声明 line／line_text。
 - position="before-target"：用 target 指定稳定非代码块 ID；不得伪造代码内部页界。整页图表为保连续段落延后时，可同时声明 after_page 与非空 reason；此时 target 只能为真实 Figure／Table，after_page 必须为同一内容 XHTML 中更后且未转置的纳入原页，目标不得重复。
 
-pages 始终保来源页序；显式转置页从该序列移除后，在其 after_page 后按原相对顺序插回，唯一派生 DOM 页点序。page-list 仍按来源页序精确链接真实目标；声明外逆序、漂移、错误目标及跨文件锚拒绝，无配置旧调用仍严格按原序。只有已核定位置才可声明。最终空 span 保留既有稳定 ID，无 ID 时使用 source-page-N、epub:type="pagebreak"、doc-pagebreak 与可访问标签；page-list 顺序、href、标签及代码行首偏移均由 QA 核对。标签优先 original_printed_page，空值明确为 PDF N；OPF dc:source 采用 manifest 来源 SHA-256 URN 与 source_label，并以 property="source-of"、值为 pagination 的元数据精化绑定来源。
+pages 始终保来源页序；显式转置页从该序列移除后，在其 after_page 后按原相对顺序插回，唯一派生 DOM 页点序。page-list 加 `hidden="hidden"` 且在 `source-pages` 模式下仅收录 `original_printed_page` 非空的印刷页（不混入 `PDF N`），按来源页序精确链接真实目标；无印刷页码页仍保留正文空 span（`title="PDF N"`、`data-page-label-kind="physical"`）供溯源。声明外逆序、漂移、错误目标及跨文件锚拒绝，无配置旧调用仍严格按原序。只有已核定位置才可声明。最终空 span 保留既有稳定 ID，无 ID 时使用 source-page-N、epub:type="pagebreak"、doc-pagebreak 与可访问标签；page-list 顺序、href、标签及代码行首偏移均由 QA 核对。OPF dc:source 采用 manifest 来源 SHA-256 URN 与 source_label，并以 property="source-of"、值为 pagination 的元数据精化绑定来源。
 
 EPUB 来源可显式设置 mode="native-pagebreaks"，同样要求 source_label 与按语言绑定的 locations。sidecar 为 schema_version=1 与 pages 数组，每项必含 target（原稳定 ID）和 label（原页标签字符串），可选 before_target；不含 pdf_page／position，不读 page-map，也不从 source-unit 推算页码。完整清单按来源阅读顺序只列阅读版纳入点，标签可以是罗马数字或非连续值；排除点须在 source-units／STATUS 说明，不搬移凑数。
 
